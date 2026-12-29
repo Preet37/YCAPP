@@ -7,7 +7,7 @@ import { usePrefersReducedMotion } from "./hooks";
 
 /**
  * A live copy of the directory. Ranking and the room filter follow the same rules as the
- * real page (src/app/api/directory/route.ts); search is literal here. Cards glide to their
+ * real page (src/app/api/directory/route.ts), and so does search (literal, not a pattern). Cards glide to their
  * new positions when the order changes, so a reshuffle reads as a move, not a jump.
  */
 export function DirectoryPreview({ mine }: { mine: readonly string[] }) {

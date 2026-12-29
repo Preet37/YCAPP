@@ -3,17 +3,16 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AFTER_PARTIES } from "@/lib/event-catalog";
+import { NETWORK_FAILURE, outcomeFromResponse, type SubmitOutcome } from "@/lib/onboarding-result";
 
 const DAY_2_PARTIES = AFTER_PARTIES.filter((p) => p.day === 2);
 const DAY_1_PARTIES = AFTER_PARTIES.filter((p) => p.day === 1);
 
-type SubmitState = "idle" | "submitting" | "rejected" | "error";
-
 export default function OnboardingPage() {
   const router = useRouter();
-  const [state, setState] = useState<SubmitState>("idle");
-  const [rejectionReason, setRejectionReason] = useState<string | null>(null);
-  const [errorDetail, setErrorDetail] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  // Only the latest attempt's outcome is kept, so an old message never outlives a new submit.
+  const [outcome, setOutcome] = useState<SubmitOutcome | null>(null);
   const [preview, setPreview] = useState<{ url: string; name: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -65,30 +64,28 @@ export default function OnboardingPage() {
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setState("submitting");
-    setRejectionReason(null);
-    setErrorDetail(null);
+    const form = e.currentTarget;
+    setSubmitting(true);
+    setOutcome(null);
 
-    const res = await fetch("/api/onboarding", {
-      method: "POST",
-      body: new FormData(e.currentTarget),
-    });
+    let next: SubmitOutcome;
+    try {
+      const res = await fetch("/api/onboarding", {
+        method: "POST",
+        body: new FormData(form),
+      });
+      const body = res.ok ? null : await res.json().catch(() => null);
+      next = outcomeFromResponse(res.status, body);
+    } catch {
+      next = NETWORK_FAILURE;
+    }
 
-    if (res.ok) {
+    if (next.kind === "success") {
       router.push("/directory");
       return;
     }
-
-    if (res.status === 422) {
-      const data = await res.json();
-      setState("rejected");
-      setRejectionReason(data.reason ?? "That credential could not be verified.");
-      return;
-    }
-
-    const detail = await res.json().catch(() => null);
-    setErrorDetail(detail?.detail ?? null);
-    setState("error");
+    setOutcome(next);
+    setSubmitting(false);
   }
 
   return (
@@ -283,17 +280,20 @@ export default function OnboardingPage() {
           </details>
         </fieldset>
 
-        {state === "rejected" && (
-          <p className="text-sm border-l-2 border-orange bg-orange-wash px-4 py-3 leading-relaxed">
-            {rejectionReason}
+        {outcome?.kind === "rejected" && (
+          <p
+            role="alert"
+            className="text-sm border-l-2 border-orange bg-orange-wash px-4 py-3 leading-relaxed"
+          >
+            {outcome.reason}
           </p>
         )}
-        {state === "error" && (
-          <div className="text-sm border-l-2 border-orange bg-orange-wash px-4 py-3">
+        {outcome?.kind === "error" && (
+          <div role="alert" className="text-sm border-l-2 border-orange bg-orange-wash px-4 py-3">
             <p>That didn&apos;t go through. Try again.</p>
-            {errorDetail && (
+            {outcome.detail && (
               <p className="mt-1.5 font-mono text-xs text-slate break-words">
-                {errorDetail}
+                {outcome.detail}
               </p>
             )}
           </div>
@@ -301,10 +301,10 @@ export default function OnboardingPage() {
 
         <button
           type="submit"
-          disabled={state === "submitting"}
+          disabled={submitting}
           className="bg-orange text-white font-semibold px-8 py-4 hover:bg-orange-deep transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {state === "submitting" ? "Checking your badge…" : "Join the directory"}
+          {submitting ? "Checking your badge…" : "Join the directory"}
         </button>
       </form>
     </main>

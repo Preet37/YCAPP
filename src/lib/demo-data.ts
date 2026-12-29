@@ -3,9 +3,8 @@
  *
  * Every attendee here is fictional. Room slugs are the canonical catalog slugs, so the
  * demo and the real directory agree on what "the same room" means. The functions mirror
- * the product's ranking and room rules. One deliberate difference: the demo's search is
- * literal, whereas the directory API passes the query into ILIKE, where % and _ act as
- * wildcards. Fixing that is a separate change to the API.
+ * the directory's room rule (only signal rooms count) and its ordering (most rooms in
+ * common first). Search is literal in both places: the directory escapes % and _.
  */
 import { EVENT_SESSIONS } from "./event-catalog";
 
@@ -126,7 +125,9 @@ export type RankedPerson = DemoPerson & { shared: string[] };
 
 /**
  * Same ordering rule as the directory API: when the viewer has rooms, people you shared
- * rooms with come first (most first), ties by name. With no rooms, the list keeps its order.
+ * rooms with come first (most first). Ties are broken by name here; the API breaks them by
+ * embedding closeness instead, so only the main rule is shared. With no rooms, the list
+ * keeps its order.
  */
 export function rankPeople(people: readonly DemoPerson[], mine: readonly string[]): RankedPerson[] {
   const ranked = people.map((p) => ({ ...p, shared: sharedRooms(mine, p.rooms) }));
@@ -135,8 +136,8 @@ export function rankPeople(people: readonly DemoPerson[], mine: readonly string[
 }
 
 /**
- * Case-insensitive literal substring match over name, building and what they want. Unlike
- * the directory API, characters such as `%`, `_` and `(` are plain text here.
+ * Case-insensitive literal substring match over name, building and what they want.
+ * Characters such as `%`, `_` and `(` are plain text, as they are in the directory.
  */
 export function filterPeople<T extends DemoPerson>(people: readonly T[], query: string, room: string): T[] {
   const needle = query.trim().toLowerCase();
@@ -145,4 +146,16 @@ export function filterPeople<T extends DemoPerson>(people: readonly T[], query: 
     if (!needle) return true;
     return [p.name, p.building, p.lookingFor].some((field) => field.toLowerCase().includes(needle));
   });
+}
+
+/**
+ * The departure board's rows at one tick. The closest match is pinned to the top row, so
+ * "closest first" is always true. The remaining slots rotate through everyone else.
+ */
+export function boardRows<T>(ranked: readonly T[], offset: number, rows: number): T[] {
+  if (ranked.length === 0 || rows <= 0) return [];
+  const rest = ranked.slice(1);
+  const slots = Math.min(rows - 1, rest.length);
+  const cycled = Array.from({ length: slots }, (_, i) => rest[(offset + i) % rest.length]);
+  return [ranked[0], ...cycled];
 }

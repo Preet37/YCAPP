@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { DEMO_PEOPLE, rankPeople } from "@/lib/demo-data";
+import { DEMO_PEOPLE, boardRows, rankPeople } from "@/lib/demo-data";
 import { usePrefersReducedMotion } from "./hooks";
 
 const ROWS = 4;
@@ -32,9 +32,9 @@ function boardLabel(name: string) {
 }
 
 /**
- * The hero's departure board. It lists the people closest to the viewer's current track,
- * computed by the same ranking the directory uses, so it always agrees with the rest of
- * the page. It rotates through the list, flipping one row at a time.
+ * The hero's departure board. The top row is always the closest match to the viewer's
+ * track, ranked by the same ordering the directory uses, so it agrees with the rest of the
+ * page. The other rows rotate through everyone else, flipping one row at a time.
  */
 export function DepartureBoard({ mine }: { mine: readonly string[] }) {
   const reduced = usePrefersReducedMotion();
@@ -47,7 +47,7 @@ export function DepartureBoard({ mine }: { mine: readonly string[] }) {
   }, [reduced]);
 
   const ranked = rankPeople(DEMO_PEOPLE, mine);
-  const rows = Array.from({ length: ROWS }, (_, i) => ranked[(offset + i) % ranked.length]);
+  const rows = boardRows(ranked, offset, ROWS);
 
   const lines = rows.map((person) => {
     const n = person.shared.length;
@@ -80,7 +80,7 @@ export function DepartureBoard({ mine }: { mine: readonly string[] }) {
         ))}
       </div>
       <div className="code text-concrete/45 border-t border-concrete/15 px-4 py-2.5">
-        {mine.length > 0 ? "Closest matches first · fictional attendees" : "Tap your rooms to rank the board"}
+        {mine.length > 0 ? "Closest match on top · fictional attendees" : "Tap your rooms to rank the board"}
       </div>
     </div>
   );

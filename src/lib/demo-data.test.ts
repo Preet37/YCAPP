@@ -4,6 +4,7 @@ import {
   DEMO_PEOPLE,
   DEMO_ROOMS,
   SAMPLE_SCHEDULE,
+  boardRows,
   filterPeople,
   openerFor,
   pluralRooms,
@@ -123,4 +124,31 @@ test("the floor is exactly the high-signal rooms, so plenaries never appear as t
   assert.ok(DEMO_ROOMS.every((r) => r.highSignal));
   assert.ok(!DEMO_ROOMS.some((r) => r.type === "keynote"), "keynotes are plenary and must not be tiles");
   assert.ok(DEMO_ROOMS.some((r) => r.slug === KARE));
+});
+
+test("boardRows always pins the closest match to the top row, whatever the tick", () => {
+  const ranked = rankPeople(DEMO_PEOPLE, SAMPLE_SCHEDULE);
+  for (let offset = 0; offset < ranked.length * 2; offset++) {
+    const rows = boardRows(ranked, offset, 4);
+    assert.equal(rows[0], ranked[0], `tick ${offset} must keep the closest match on top`);
+  }
+});
+
+test("boardRows rotates the other rows and never repeats someone within one tick", () => {
+  const ranked = rankPeople(DEMO_PEOPLE, SAMPLE_SCHEDULE);
+  const seen = new Set<string>();
+  for (let offset = 0; offset < ranked.length; offset++) {
+    const rows = boardRows(ranked, offset, 4);
+    assert.equal(rows.length, 4);
+    assert.equal(new Set(rows.map((r) => r.id)).size, rows.length, "no duplicate rows in one tick");
+    rows.slice(1).forEach((r) => seen.add(r.id));
+  }
+  assert.equal(seen.size, ranked.length - 1, "every non-top attendee gets a turn on the board");
+});
+
+test("boardRows handles a short list and empty input without inventing rows", () => {
+  assert.deepEqual(boardRows([], 3, 4), []);
+  assert.deepEqual(boardRows(["only"], 5, 4), ["only"]);
+  assert.deepEqual(boardRows(["a", "b"], 1, 4), ["a", "b"]);
+  assert.deepEqual(boardRows(["a", "b", "c"], 0, 0), []);
 });

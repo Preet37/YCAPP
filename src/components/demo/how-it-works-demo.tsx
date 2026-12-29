@@ -146,7 +146,7 @@ export function HowItWorksDemo({ signupHref }: { signupHref: string | null }) {
               Who you were <span className="text-orange">in the room with.</span>
             </>
           }
-          body="The same ranking the real directory uses. Change your track above and this list re-sorts."
+          body="Same rule as the real directory: the most rooms in common come first. Change your track above and this list re-sorts."
         />
         <DirectoryPreview mine={mine} />
       </section>

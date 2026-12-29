@@ -3,6 +3,8 @@ import { auth } from "@clerk/nextjs/server";
 import { and, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { sessions, userSessions, users } from "@/lib/db/schema";
+import { escapeLikePattern } from "@/lib/sql-like";
+import { isSignalRoom } from "@/lib/rooms";
 
 export async function GET(req: NextRequest) {
   const db = getDb();
@@ -38,12 +40,14 @@ export async function GET(req: NextRequest) {
 
   const filters = [eq(users.verified, true)];
   if (q) {
+    // Escaped so that % and _ in what someone typed match literally, not as wildcards.
+    const pattern = `%${escapeLikePattern(q)}%`;
     filters.push(
       or(
-        ilike(users.buildingText, `%${q}%`),
-        ilike(users.lookingForText, `%${q}%`),
-        ilike(users.headline, `%${q}%`),
-        ilike(users.name, `%${q}%`)
+        ilike(users.buildingText, pattern),
+        ilike(users.lookingForText, pattern),
+        ilike(users.headline, pattern),
+        ilike(users.name, pattern)
       )!
     );
   }
@@ -109,12 +113,15 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  // Shared rooms count only signal rooms: keynotes were plenary, so everyone "shared" them.
   const people = filtered.map((person) => {
     const rooms = roomsByUser.get(person.id) ?? [];
     return {
       ...person,
       sessions: rooms,
-      sharedSlugs: rooms.filter((r) => mySlugs.has(r.slug)).map((r) => r.slug),
+      sharedSlugs: rooms
+        .filter((r) => mySlugs.has(r.slug) && isSignalRoom(r.slug))
+        .map((r) => r.slug),
     };
   });
 

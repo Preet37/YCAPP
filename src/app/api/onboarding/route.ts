@@ -7,6 +7,7 @@ import { sessions, userSessions, users, verifications } from "@/lib/db/schema";
 import { embedProfile, verifyCredential } from "@/lib/ai";
 import { ALL_CATALOG_SESSIONS } from "@/lib/event-catalog";
 import { fetchGithubProfile } from "@/lib/github";
+import { attemptEffect } from "@/lib/onboarding-policy";
 
 export async function POST(req: NextRequest) {
   const { userId } = await auth();
@@ -70,45 +71,53 @@ async function handleOnboarding(
   const db = getDb();
 
   const [existing] = await db
-    .select({ id: users.id })
+    .select({ id: users.id, verified: users.verified })
     .from(users)
     .where(eq(users.clerkUserId, userId));
 
-  // Only fetched when the person supplied their own handle, and only ever their
-  // own public profile.
-  const githubUsername = String(formData.get("githubUsername") ?? "").trim();
-  const githubProfile = githubUsername ? await fetchGithubProfile(githubUsername) : null;
-
-  const interests = String(formData.get("interests") ?? "")
-    .split(",")
-    .map((tag) => tag.trim())
-    .filter(Boolean);
-
-  const userValues = {
-    clerkUserId: userId,
-    name,
-    linkedinUrl,
-    photoUrl: clerkUser.imageUrl,
-    headline: buildingText.slice(0, 140),
-    buildingText,
-    lookingForText,
-    bio: String(formData.get("bio") ?? "").trim() || null,
-    githubUsername: githubProfile?.username ?? (githubUsername || null),
-    githubData: githubProfile ? JSON.stringify(githubProfile) : null,
-    websiteUrl: String(formData.get("websiteUrl") ?? "").trim() || null,
-    xUrl: String(formData.get("xUrl") ?? "").trim() || null,
-    devpostUrl: String(formData.get("devpostUrl") ?? "").trim() || null,
-    interests: interests.length ? interests : null,
-    verified: passesVerification,
-  };
+  const effect = attemptEffect(existing ?? null, passesVerification);
 
   let dbUserId: string;
-  if (existing) {
-    await db.update(users).set(userValues).where(eq(users.id, existing.id));
+  if (effect === "record-only" && existing) {
+    // A refused re-upload from a verified attendee must not touch their profile: it would
+    // flip them to unverified and drop them out of the directory. Log the attempt only.
     dbUserId = existing.id;
   } else {
-    const [inserted] = await db.insert(users).values(userValues).returning({ id: users.id });
-    dbUserId = inserted.id;
+    // Only fetched when the person supplied their own handle, and only ever their
+    // own public profile.
+    const githubUsername = String(formData.get("githubUsername") ?? "").trim();
+    const githubProfile = githubUsername ? await fetchGithubProfile(githubUsername) : null;
+
+    const interests = String(formData.get("interests") ?? "")
+      .split(",")
+      .map((tag) => tag.trim())
+      .filter(Boolean);
+
+    const userValues = {
+      clerkUserId: userId,
+      name,
+      linkedinUrl,
+      photoUrl: clerkUser.imageUrl,
+      headline: buildingText.slice(0, 140),
+      buildingText,
+      lookingForText,
+      bio: String(formData.get("bio") ?? "").trim() || null,
+      githubUsername: githubProfile?.username ?? (githubUsername || null),
+      githubData: githubProfile ? JSON.stringify(githubProfile) : null,
+      websiteUrl: String(formData.get("websiteUrl") ?? "").trim() || null,
+      xUrl: String(formData.get("xUrl") ?? "").trim() || null,
+      devpostUrl: String(formData.get("devpostUrl") ?? "").trim() || null,
+      interests: interests.length ? interests : null,
+      verified: passesVerification,
+    };
+
+    if (existing) {
+      await db.update(users).set(userValues).where(eq(users.id, existing.id));
+      dbUserId = existing.id;
+    } else {
+      const [inserted] = await db.insert(users).values(userValues).returning({ id: users.id });
+      dbUserId = inserted.id;
+    }
   }
 
   await db.insert(verifications).values({
@@ -119,13 +128,13 @@ async function handleOnboarding(
   });
 
   if (!passesVerification) {
+    const reason = nameMismatch
+      ? `That credential is printed with a different name (${verification.nameOnCredential}). Please upload your own badge or schedule.`
+      : verification.reason ?? "That doesn't look like a valid Startup School credential.";
+    const keptNote =
+      effect === "record-only" ? " Your verified profile is unchanged." : "";
     return NextResponse.json(
-      {
-        reason: nameMismatch
-          ? `That credential is printed with a different name (${verification.nameOnCredential}). Please upload your own badge or schedule.`
-          : verification.reason ??
-            "That doesn't look like a valid Startup School credential.",
-      },
+      { reason: reason + keptNote, keptVerifiedProfile: effect === "record-only" },
       { status: 422 }
     );
   }
