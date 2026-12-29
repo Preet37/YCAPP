@@ -70,3 +70,10 @@ test("503 from the host, without a usable message, is an ordinary error", () => 
     assert.deepEqual(outcomeFromResponse(503, body), { kind: "error", detail: null });
   }
 });
+
+test("401 from the route is a signed-out outcome that says to sign in again, not a generic failure", () => {
+  // Regression: the middleware used to redirect signed-out API calls to Clerk, which the browser
+  // could not read, so the person only saw "That didn't go through." Now the route answers 401.
+  assert.deepEqual(outcomeFromResponse(401, { error: "Unauthorized" }), SIGNED_OUT_OUTCOME);
+  assert.deepEqual(outcomeFromResponse(401, null), SIGNED_OUT_OUTCOME);
+});

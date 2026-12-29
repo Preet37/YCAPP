@@ -40,6 +40,10 @@ export default function OnboardingPage() {
       });
       const data = await res.json();
 
+      if (res.status === 401) {
+        setPullNote("Your sign-in has expired. Sign in again, then pull your GitHub profile in.");
+        return;
+      }
       if (!res.ok) {
         setPullNote(data.error ?? "Couldn't read that profile.");
         return;

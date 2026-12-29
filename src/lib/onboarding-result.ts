@@ -19,6 +19,10 @@ export function outcomeFromResponse(status: number, body: unknown): SubmitOutcom
   if (status >= 200 && status < 300) {
     return data.ok === true ? { kind: "success" } : { kind: "error", detail: null };
   }
+  // The route answers a signed-out request with 401 (the middleware no longer redirects API calls).
+  if (status === 401) {
+    return SIGNED_OUT_OUTCOME;
+  }
   if (status === 422) {
     const reason = typeof data.reason === "string" && data.reason.trim() ? data.reason : FALLBACK_REASON;
     return { kind: "rejected", reason };
