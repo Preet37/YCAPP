@@ -39,3 +39,22 @@ test("malformed or non-JSON error bodies give an error with no detail, never a c
 test("a network failure is an error with no detail", () => {
   assert.deepEqual(NETWORK_FAILURE, { kind: "error", detail: null });
 });
+
+test("503 with our message means the check is down, not that the badge was refused", () => {
+  assert.deepEqual(outcomeFromResponse(503, { message: "The badge check isn't working.", detail: null }), {
+    kind: "unavailable",
+    message: "The badge check isn't working.",
+    detail: null,
+  });
+  assert.deepEqual(outcomeFromResponse(503, { message: "Down.", detail: "Run `vercel login`" }), {
+    kind: "unavailable",
+    message: "Down.",
+    detail: "Run `vercel login`",
+  });
+});
+
+test("503 from the host, without a usable message, is an ordinary error", () => {
+  for (const body of [null, "<html>503</html>", {}, { message: "  " }, { message: 7 }]) {
+    assert.deepEqual(outcomeFromResponse(503, body), { kind: "error", detail: null });
+  }
+});

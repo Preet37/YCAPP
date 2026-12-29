@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isSignalRoom } from "./rooms";
+import { isSignalRoom, sharedSignalSlugs } from "./rooms";
 import { DEMO_PEOPLE, DEMO_ROOMS } from "./demo-data";
 
 
@@ -32,4 +32,17 @@ test("every room the demo floor draws is a signal room, so the demo and API agre
   for (const person of DEMO_PEOPLE) {
     for (const slug of person.rooms) assert.equal(isSignalRoom(slug), true, `${person.name}: ${slug}`);
   }
+});
+
+// Regression: the profile page counted keynotes the directory left out, so one person
+// showed two different "rooms in common" numbers.
+test("shared rooms leave out keynotes, unknown rooms and rooms only one person was in", () => {
+  const mine = new Set(["d1-cc-jensen-huang", "d1-r1-garry-tan-east", "ap1-stripe", "nope"]);
+  const theirs = ["ap1-stripe", "d1-cc-jensen-huang", "nope", "d1-r1-garry-tan-east", "d1-r3-susan-kare-west"];
+  assert.deepEqual(
+    sharedSignalSlugs(mine, theirs.map((slug) => ({ slug }))),
+    ["ap1-stripe", "d1-r1-garry-tan-east"]
+  );
+  assert.deepEqual(sharedSignalSlugs(new Set(), [{ slug: "ap1-stripe" }]), []);
+  assert.deepEqual(sharedSignalSlugs(mine, []), []);
 });

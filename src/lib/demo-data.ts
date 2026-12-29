@@ -33,6 +33,12 @@ export const SAMPLE_SCHEDULE: readonly string[] = [
   "d2-r1-peter-steinberger-west",
 ];
 
+/** True while a track holds exactly the sample schedule's rooms, in any order. */
+export function isSampleTrack(rooms: readonly string[]): boolean {
+  const held = new Set(rooms);
+  return held.size === SAMPLE_SCHEDULE.length && SAMPLE_SCHEDULE.every((slug) => held.has(slug));
+}
+
 export const DEMO_PEOPLE: readonly DemoPerson[] = [
   {
     id: "mara",

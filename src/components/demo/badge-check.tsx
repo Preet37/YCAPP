@@ -19,8 +19,11 @@ const SCAN_MS = 1300;
  */
 export function BadgeCheck({
   onVerified,
+  trackEdited,
 }: {
   onVerified: () => void;
+  /** True once the track no longer holds what the sample schedule put there. */
+  trackEdited: boolean;
 }) {
   const reduced = usePrefersReducedMotion();
   const [phase, setPhase] = useState<Phase>("idle");
@@ -93,33 +96,7 @@ export function BadgeCheck({
           </div>
 
           <div aria-live="polite" className="min-h-[9.5rem]">
-            {phase === "idle" && (
-              <p className="text-sm text-slate leading-relaxed">
-                Nothing is uploaded here. Both buttons run the check on built-in samples, so you can see
-                what it does.
-              </p>
-            )}
-            {scanning && (
-              <p className="code text-orange animate-pulse">Reading the badge…</p>
-            )}
-            {phase === "done" && valid && (
-              <ul className="space-y-2 text-sm">
-                <Result tone="ok" delay={0}>Recognised as a Startup School 2026 schedule.</Result>
-                <Result tone="ok" delay={120}>Name check passed: it is not printed for someone else.</Result>
-                <Result tone="ok" delay={240}>
-                  Sessions mapped to the official program and set as your track.
-                </Result>
-              </ul>
-            )}
-            {phase === "done" && !valid && (
-              <div className="text-sm border-l-2 border-orange bg-orange-wash px-4 py-3 leading-relaxed">
-                <p>
-                  That credential is printed with a different name (JORDAN LEE). Please upload your own
-                  badge or schedule.
-                </p>
-                <p className="mt-2 text-slate">Refused, so nothing was added to your track.</p>
-              </div>
-            )}
+            <CheckResult phase={phase} kind={kind} trackEdited={trackEdited} />
           </div>
         </div>
       </div>
@@ -127,18 +104,60 @@ export function BadgeCheck({
   );
 }
 
-function Result({
-  tone,
-  delay,
-  children,
+/**
+ * What the check has to say right now. It is worked out from the current run and the
+ * current track every time, never stored, so it can't go on claiming a result that a later
+ * run or an edit on the floor has undone.
+ */
+export function CheckResult({
+  phase,
+  kind,
+  trackEdited,
 }: {
-  tone: "ok";
-  delay: number;
-  children: React.ReactNode;
+  phase: Phase;
+  kind: Kind;
+  trackEdited: boolean;
 }) {
+  if (phase === "idle") {
+    return (
+      <p className="text-sm text-slate leading-relaxed">
+        Nothing is uploaded here. Both buttons run the check on built-in samples, so you can see what
+        it does.
+      </p>
+    );
+  }
+  if (phase === "scanning") {
+    return <p className="code text-orange animate-pulse">Reading the badge…</p>;
+  }
+  if (kind === "shared") {
+    return (
+      <div className="text-sm border-l-2 border-orange bg-orange-wash px-4 py-3 leading-relaxed">
+        <p>
+          That credential is printed with a different name (JORDAN LEE). Please upload your own badge
+          or schedule.
+        </p>
+        <p className="mt-2 text-slate">Refused, so nothing was added to your track.</p>
+      </div>
+    );
+  }
+  return (
+    <ul className="space-y-2 text-sm">
+      <Result delay={0}>Recognised as a Startup School 2026 schedule.</Result>
+      <Result delay={120}>Name check passed: it is not printed for someone else.</Result>
+      <Result delay={240}>
+        {/* Kept to the same number of lines, so editing the floor below never moves the page. */}
+        {trackEdited
+          ? "Sessions mapped, but you've changed your track since."
+          : "Sessions mapped to the official program and set as your track."}
+      </Result>
+    </ul>
+  );
+}
+
+function Result({ delay, children }: { delay: number; children: React.ReactNode }) {
   return (
     <li className="animate-rise flex gap-2.5 leading-relaxed" style={{ animationDelay: `${delay}ms` }}>
-      <span className={tone === "ok" ? "text-electric font-bold" : ""} aria-hidden="true">
+      <span className="text-electric font-bold" aria-hidden="true">
         ✓
       </span>
       <span>{children}</span>

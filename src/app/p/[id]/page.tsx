@@ -164,7 +164,8 @@ export default function ProfilePage({ params }: { params: Promise<{ id: string }
         <section className="mt-12">
           <h2 className="display text-2xl mb-1">Their two days</h2>
           <p className="text-sm text-slate mb-5">
-            Orange marks a room you were both in.
+            Orange marks a room you were both in. Center Court doesn&apos;t count, since
+            everyone was there.
           </p>
           <div className="space-y-6">
             {ROOM_GROUPS.map((group) => {

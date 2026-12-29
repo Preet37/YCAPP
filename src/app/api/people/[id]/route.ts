@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { sessions, userSessions, users } from "@/lib/db/schema";
+import { sharedSignalSlugs } from "@/lib/rooms";
 
 export async function GET(
   _req: NextRequest,
@@ -44,7 +45,7 @@ export async function GET(
     .where(eq(userSessions.userId, person.id))
     .orderBy(sessions.slug);
 
-  // Which of those rooms the viewer was also in.
+  // Which of those rooms the viewer was also in, by the same rule as the directory.
   let sharedSlugs: string[] = [];
   if (clerkUserId) {
     const [self] = await db
@@ -58,7 +59,7 @@ export async function GET(
         .innerJoin(sessions, eq(userSessions.sessionId, sessions.id))
         .where(eq(userSessions.userId, self.id));
       const mySlugs = new Set(mine.map((m) => m.slug));
-      sharedSlugs = rooms.filter((r) => mySlugs.has(r.slug)).map((r) => r.slug);
+      sharedSlugs = sharedSignalSlugs(mySlugs, rooms);
     }
   }
 

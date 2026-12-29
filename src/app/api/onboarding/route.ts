@@ -4,10 +4,11 @@ import { put } from "@vercel/blob";
 import { eq, inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { sessions, userSessions, users, verifications } from "@/lib/db/schema";
-import { embedProfile, verifyCredential } from "@/lib/ai";
+import { embedProfile, verifyCredential, type VerificationResult } from "@/lib/ai";
 import { ALL_CATALOG_SESSIONS } from "@/lib/event-catalog";
 import { fetchGithubProfile } from "@/lib/github";
 import { attemptEffect } from "@/lib/onboarding-policy";
+import { checkFailure, stripAnsi } from "@/lib/check-failure";
 
 export async function POST(req: NextRequest) {
   const { userId } = await auth();
@@ -27,7 +28,7 @@ export async function POST(req: NextRequest) {
     console.error("[onboarding] failed", error);
     const message = error instanceof Error ? error.message : String(error);
     return NextResponse.json(
-      { error: "Onboarding failed", detail: message },
+      { error: "Onboarding failed", detail: stripAnsi(message) },
       { status: 500 }
     );
   }
@@ -56,7 +57,21 @@ async function handleOnboarding(
   const imageBytes = Buffer.from(arrayBuffer);
   const mediaType = credentialFile.type || "image/jpeg";
 
-  const verification = await verifyCredential(imageBytes, mediaType, name);
+  // This runs before anything is stored, so a check that breaks leaves no trace and the
+  // person can simply submit again.
+  let verification: VerificationResult;
+  try {
+    verification = await verifyCredential(imageBytes, mediaType, name);
+  } catch (error) {
+    console.error("[onboarding] badge check unavailable", error);
+    return NextResponse.json(
+      {
+        error: "Badge check unavailable",
+        ...checkFailure(error, process.env.NODE_ENV === "development"),
+      },
+      { status: 503 }
+    );
+  }
 
   // A badge/schedule printed with someone else's name is a shared screenshot, not
   // proof this person attended. `null` means no name was visible, which we allow.

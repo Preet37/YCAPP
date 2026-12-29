@@ -6,6 +6,7 @@ import {
   SAMPLE_SCHEDULE,
   boardRows,
   filterPeople,
+  isSampleTrack,
   openerFor,
   pluralRooms,
   rankPeople,
@@ -151,4 +152,13 @@ test("boardRows handles a short list and empty input without inventing rows", ()
   assert.deepEqual(boardRows(["only"], 5, 4), ["only"]);
   assert.deepEqual(boardRows(["a", "b"], 1, 4), ["a", "b"]);
   assert.deepEqual(boardRows(["a", "b", "c"], 0, 0), []);
+});
+
+test("isSampleTrack is true only while the track holds exactly the sample's rooms", () => {
+  assert.equal(isSampleTrack(SAMPLE_SCHEDULE), true);
+  assert.equal(isSampleTrack([...SAMPLE_SCHEDULE].reverse()), true, "order does not matter");
+  assert.equal(isSampleTrack([]), false);
+  assert.equal(isSampleTrack(toggleRoom(SAMPLE_SCHEDULE, GARRY)), false, "one room removed");
+  assert.equal(isSampleTrack(toggleRoom(SAMPLE_SCHEDULE, "robotics-hardware-demos")), false, "one room added");
+  assert.equal(isSampleTrack(toggleRoom(toggleRoom(SAMPLE_SCHEDULE, GARRY), GARRY)), true, "put back");
 });

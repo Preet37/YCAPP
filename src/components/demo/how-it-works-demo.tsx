@@ -6,6 +6,7 @@ import {
   DEMO_PEOPLE,
   DEMO_ROOMS,
   SAMPLE_SCHEDULE,
+  isSampleTrack,
   pluralRooms,
   rankPeople,
   toggleRoom,
@@ -71,7 +72,10 @@ export function HowItWorksDemo({ signupHref }: { signupHref: string | null }) {
               confidently match onto the official program.
             </p>
             <div className="mt-6">
-              <BadgeCheck onVerified={() => setMine([...SAMPLE_SCHEDULE])} />
+              <BadgeCheck
+                onVerified={() => setMine([...SAMPLE_SCHEDULE])}
+                trackEdited={!isSampleTrack(mine)}
+              />
             </div>
           </Step>
 

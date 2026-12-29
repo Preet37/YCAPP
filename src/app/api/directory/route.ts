@@ -4,7 +4,7 @@ import { and, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { sessions, userSessions, users } from "@/lib/db/schema";
 import { escapeLikePattern } from "@/lib/sql-like";
-import { isSignalRoom } from "@/lib/rooms";
+import { sharedSignalSlugs } from "@/lib/rooms";
 
 export async function GET(req: NextRequest) {
   const db = getDb();
@@ -119,9 +119,7 @@ export async function GET(req: NextRequest) {
     return {
       ...person,
       sessions: rooms,
-      sharedSlugs: rooms
-        .filter((r) => mySlugs.has(r.slug) && isSignalRoom(r.slug))
-        .map((r) => r.slug),
+      sharedSlugs: sharedSignalSlugs(mySlugs, rooms),
     };
   });
 

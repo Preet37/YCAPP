@@ -58,6 +58,7 @@ export default function Home() {
           {hasClerkKeys ? (
             <Link
               href="/onboarding"
+              prefetch={false}
               className="inline-flex items-center justify-center bg-orange text-white font-semibold px-8 py-4 hover:bg-orange-deep transition-colors"
             >
               Sign in with LinkedIn
@@ -69,6 +70,7 @@ export default function Home() {
           )}
           <Link
             href="/directory"
+            prefetch={false}
             className="inline-flex items-center justify-center border border-graphite px-8 py-4 font-semibold hover:bg-graphite hover:text-concrete transition-colors"
           >
             Browse the directory

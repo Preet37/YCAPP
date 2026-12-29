@@ -288,9 +288,16 @@ export default function OnboardingPage() {
             {outcome.reason}
           </p>
         )}
-        {outcome?.kind === "error" && (
-          <div role="alert" className="text-sm border-l-2 border-orange bg-orange-wash px-4 py-3">
-            <p>That didn&apos;t go through. Try again.</p>
+        {(outcome?.kind === "error" || outcome?.kind === "unavailable") && (
+          <div
+            role="alert"
+            className="text-sm border-l-2 border-orange bg-orange-wash px-4 py-3 leading-relaxed"
+          >
+            <p>
+              {outcome.kind === "unavailable"
+                ? outcome.message
+                : "That didn't go through. Try again."}
+            </p>
             {outcome.detail && (
               <p className="mt-1.5 font-mono text-xs text-slate break-words">
                 {outcome.detail}
