@@ -13,9 +13,17 @@ export function SiteHeader() {
           <span className="code text-graphite">Batch</span>
         </Link>
 
-        <nav className="flex items-center gap-5">
+        <nav className="flex items-center gap-3 sm:gap-5 whitespace-nowrap">
+          <Link
+            href="/how-it-works"
+            className="code text-slate hover:text-graphite transition-colors py-2"
+          >
+            <span className="sm:hidden">Demo</span>
+            <span className="hidden sm:inline">How it works</span>
+          </Link>
           <Link
             href="/directory"
+            prefetch={false}
             className="code text-slate hover:text-graphite transition-colors py-2"
           >
             Directory
@@ -24,7 +32,7 @@ export function SiteHeader() {
             <>
               <Show when="signed-out">
                 <SignInButton>
-                  <button className="code bg-graphite text-concrete px-3.5 py-2 hover:bg-orange transition-colors">
+                  <button className="code whitespace-nowrap bg-graphite text-concrete px-3.5 py-2 hover:bg-orange transition-colors">
                     Sign in
                   </button>
                 </SignInButton>

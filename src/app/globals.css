@@ -153,3 +153,157 @@ body {
   outline: 2px solid var(--orange);
   outline-offset: 2px;
 }
+
+/* ---------------------------------------------------------------------------
+   How it works: arena signage motion. Every effect here is decorative or
+   confirms a state change; the reduced-motion block at the end switches all of
+   it off so the page still reads as a static poster.
+   --------------------------------------------------------------------------- */
+
+/* Concourse floor: faint dot grid behind the hero. */
+.arena-floor {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--graphite) 16%, transparent) 1px,
+    transparent 1.5px
+  );
+  background-size: 22px 22px;
+}
+
+/* Split-flap display: each character drops in as it changes. */
+.flap-board {
+  perspective: 700px;
+}
+
+.flap-cell {
+  display: inline-block;
+  transform-origin: 50% 50%;
+  animation: flap-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes flap-in {
+  0% {
+    transform: rotateX(-90deg);
+    opacity: 0;
+  }
+  100% {
+    transform: rotateX(0deg);
+    opacity: 1;
+  }
+}
+
+/* Badge check: one bright line sweeps down the card. */
+.scanline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: var(--orange);
+  box-shadow: 0 0 16px 4px color-mix(in srgb, var(--orange) 50%, transparent);
+  animation: scan 1.3s ease-in-out both;
+}
+
+@keyframes scan {
+  0% {
+    top: 0;
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    top: calc(100% - 2px);
+    opacity: 0;
+  }
+}
+
+/* Departure-board ticker of room codes. The list is duplicated so the loop is seamless. */
+.ticker-track {
+  display: flex;
+  width: max-content;
+  animation: ticker 38s linear infinite;
+}
+
+@keyframes ticker {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Scroll reveal: fades and lifts once, when the element first enters view. */
+.reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal.is-in {
+  opacity: 1;
+  transform: none;
+}
+
+/* The vertical track that connects the four steps draws itself as you scroll to it. */
+.timeline-line {
+  transform-origin: top;
+  transform: scaleY(0);
+  transition: transform 1.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.timeline-line.is-in {
+  transform: scaleY(1);
+}
+
+/* Live indicator dot. */
+.pulse-dot {
+  animation: pulse-dot 1.8s ease-in-out infinite;
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--orange) 60%, transparent);
+  }
+  50% {
+    opacity: 0.55;
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+/* Tile press feedback: a quick squash so every toggle feels physical. */
+.tile-press:active {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flap-cell,
+  .scanline,
+  .ticker-track,
+  .pulse-dot {
+    animation: none;
+  }
+
+  .scanline {
+    display: none;
+  }
+
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .timeline-line {
+    transform: none;
+    transition: none;
+  }
+
+  .tile-press:active {
+    transform: none;
+  }
+}

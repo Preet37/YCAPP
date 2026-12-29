@@ -74,6 +74,14 @@ export default function Home() {
             Browse the directory
           </Link>
         </div>
+
+        <Link
+          href="/how-it-works"
+          className="code mt-8 inline-flex items-center gap-2 text-slate hover:text-orange transition-colors animate-rise"
+          style={{ animationDelay: "260ms" }}
+        >
+          See how it works, with a live demo <span aria-hidden="true">→</span>
+        </Link>
       </section>
 
       <div className="floor-rule max-w-5xl mx-auto" />
