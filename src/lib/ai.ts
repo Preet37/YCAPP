@@ -3,7 +3,9 @@ import { z } from "zod";
 import { catalogPromptList } from "./event-catalog";
 
 const EMBEDDING_MODEL = "openai/text-embedding-3-small";
-const VISION_MODEL = "anthropic/claude-sonnet-5";
+// Free-tier AI Gateway accounts get a 403 ("Free tier users do not have access to this model")
+// for Claude and Gemini 3.x models. This one is open to the free tier and reads images.
+export const VISION_MODEL = "google/gemini-2.5-flash";
 
 export async function embedProfile(buildingText: string, lookingForText: string) {
   const { embedding } = await embed({
