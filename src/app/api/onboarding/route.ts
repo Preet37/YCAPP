@@ -9,6 +9,9 @@ import { ALL_CATALOG_SESSIONS } from "@/lib/event-catalog";
 import { fetchGithubProfile } from "@/lib/github";
 import { attemptEffect } from "@/lib/onboarding-policy";
 import { checkFailure, stripAnsi } from "@/lib/check-failure";
+import { normalizeLink } from "@/lib/links";
+
+const IS_DEVELOPMENT = process.env.NODE_ENV === "development";
 
 export async function POST(req: NextRequest) {
   const { userId } = await auth();
@@ -23,13 +26,18 @@ export async function POST(req: NextRequest) {
   try {
     return await handleOnboarding(req, userId, clerkUser);
   } catch (error) {
-    // An opaque "something went wrong" costs a signup, and every one of these is a
-    // person standing in a hallway deciding whether the app is broken.
+    // Reached only by a database or storage failure: the AI steps below report their own
+    // failures and run before anything is written. The person keeps their answers and can retry.
     console.error("[onboarding] failed", error);
     const message = error instanceof Error ? error.message : String(error);
     return NextResponse.json(
-      { error: "Onboarding failed", detail: stripAnsi(message) },
-      { status: 500 }
+      {
+        error: "Onboarding failed",
+        message:
+          "Your profile didn't finish saving. Your answers are still here, so please try again in a minute.",
+        detail: IS_DEVELOPMENT ? stripAnsi(message) : null,
+      },
+      { status: 503 }
     );
   }
 }
@@ -42,7 +50,7 @@ async function handleOnboarding(
   const formData = await req.formData();
   const buildingText = String(formData.get("buildingText") ?? "");
   const lookingForText = String(formData.get("lookingForText") ?? "");
-  const linkedinUrl = String(formData.get("linkedinUrl") ?? "");
+  const linkedinUrl = normalizeLink(formData.get("linkedinUrl")) ?? "";
   const credentialFile = formData.get("credentialImage");
 
   if (!(credentialFile instanceof File)) {
@@ -57,8 +65,8 @@ async function handleOnboarding(
   const imageBytes = Buffer.from(arrayBuffer);
   const mediaType = credentialFile.type || "image/jpeg";
 
-  // This runs before anything is stored, so a check that breaks leaves no trace and the
-  // person can simply submit again.
+  // Every AI step runs before anything is stored, so a check that breaks leaves no trace
+  // and the person can simply submit again.
   let verification: VerificationResult;
   try {
     verification = await verifyCredential(imageBytes, mediaType, name);
@@ -67,7 +75,7 @@ async function handleOnboarding(
     return NextResponse.json(
       {
         error: "Badge check unavailable",
-        ...checkFailure(error, process.env.NODE_ENV === "development"),
+        ...checkFailure(error, IS_DEVELOPMENT),
       },
       { status: 503 }
     );
@@ -77,6 +85,22 @@ async function handleOnboarding(
   // proof this person attended. `null` means no name was visible, which we allow.
   const nameMismatch = verification.nameMatchesClaim === false;
   const passesVerification = verification.isValidCredential && !nameMismatch;
+
+  let embedding: number[] | null = null;
+  if (passesVerification) {
+    try {
+      embedding = await embedProfile(buildingText, lookingForText);
+    } catch (error) {
+      console.error("[onboarding] profile matching unavailable", error);
+      return NextResponse.json(
+        {
+          error: "Profile matching unavailable",
+          ...checkFailure(error, IS_DEVELOPMENT),
+        },
+        { status: 503 }
+      );
+    }
+  }
 
   const blob = await put(`credentials/${userId}-${Date.now()}`, imageBytes, {
     access: "private",
@@ -119,11 +143,13 @@ async function handleOnboarding(
       bio: String(formData.get("bio") ?? "").trim() || null,
       githubUsername: githubProfile?.username ?? (githubUsername || null),
       githubData: githubProfile ? JSON.stringify(githubProfile) : null,
-      websiteUrl: String(formData.get("websiteUrl") ?? "").trim() || null,
-      xUrl: String(formData.get("xUrl") ?? "").trim() || null,
-      devpostUrl: String(formData.get("devpostUrl") ?? "").trim() || null,
+      websiteUrl: normalizeLink(formData.get("websiteUrl")),
+      xUrl: normalizeLink(formData.get("xUrl")),
+      devpostUrl: normalizeLink(formData.get("devpostUrl")),
       interests: interests.length ? interests : null,
       verified: passesVerification,
+      // Only a passing attempt rewrites the matching vector; a refused one leaves it alone.
+      ...(embedding ? { embedding } : {}),
     };
 
     if (existing) {
@@ -177,9 +203,6 @@ async function handleOnboarding(
         .onConflictDoNothing();
     }
   }
-
-  const embedding = await embedProfile(buildingText, lookingForText);
-  await db.update(users).set({ embedding }).where(eq(users.id, dbUserId));
 
   return NextResponse.json({ ok: true });
 }

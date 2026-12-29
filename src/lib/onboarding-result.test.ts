@@ -1,10 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NETWORK_FAILURE, outcomeFromResponse } from "./onboarding-result";
+import { NETWORK_FAILURE, SIGNED_OUT_OUTCOME, outcomeFromResponse } from "./onboarding-result";
 
-test("any 2xx is a success, whatever the body says", () => {
+test("a sign-in redirect tells the person to sign in again and keeps their answers", () => {
+  assert.equal(SIGNED_OUT_OUTCOME.kind, "unavailable");
+  assert.match(SIGNED_OUT_OUTCOME.kind === "unavailable" ? SIGNED_OUT_OUTCOME.message : "", /sign in again/i);
+  assert.match(SIGNED_OUT_OUTCOME.kind === "unavailable" ? SIGNED_OUT_OUTCOME.message : "", /answers are still here/);
+});
+
+test("success is the route's own { ok: true }", () => {
   assert.deepEqual(outcomeFromResponse(200, { ok: true }), { kind: "success" });
-  assert.deepEqual(outcomeFromResponse(201, null), { kind: "success" });
+});
+
+test("a 2xx without { ok: true } is not a success: a followed sign-in page must not look like a saved profile", () => {
+  // Regression: a redirect to the sign-in page came back as 200 HTML and was treated as saved.
+  assert.deepEqual(outcomeFromResponse(200, "<html>Sign in</html>"), { kind: "error", detail: null });
+  assert.deepEqual(outcomeFromResponse(200, null), { kind: "error", detail: null });
+  assert.deepEqual(outcomeFromResponse(201, { ok: "yes" }), { kind: "error", detail: null });
 });
 
 test("422 is a rejection and shows the server's reason", () => {

@@ -3,7 +3,12 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AFTER_PARTIES } from "@/lib/event-catalog";
-import { NETWORK_FAILURE, outcomeFromResponse, type SubmitOutcome } from "@/lib/onboarding-result";
+import {
+  NETWORK_FAILURE,
+  SIGNED_OUT_OUTCOME,
+  outcomeFromResponse,
+  type SubmitOutcome,
+} from "@/lib/onboarding-result";
 
 const DAY_2_PARTIES = AFTER_PARTIES.filter((p) => p.day === 2);
 const DAY_1_PARTIES = AFTER_PARTIES.filter((p) => p.day === 1);
@@ -65,17 +70,31 @@ export default function OnboardingPage() {
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
-    setSubmitting(true);
     setOutcome(null);
 
+    // The file input is visually hidden, so a browser "required" bubble would have nowhere
+    // to appear and the click would look dead. Say what is missing here instead.
+    if (!fileRef.current?.files?.[0]) {
+      setOutcome({
+        kind: "rejected",
+        reason: "Add a screenshot of your badge or YC Agent schedule before you join.",
+      });
+      return;
+    }
+
+    setSubmitting(true);
     let next: SubmitOutcome;
     try {
       const res = await fetch("/api/onboarding", {
         method: "POST",
         body: new FormData(form),
       });
-      const body = res.ok ? null : await res.json().catch(() => null);
-      next = outcomeFromResponse(res.status, body);
+      if (res.redirected) {
+        next = SIGNED_OUT_OUTCOME;
+      } else {
+        const body = await res.json().catch(() => null);
+        next = outcomeFromResponse(res.status, body);
+      }
     } catch {
       next = NETWORK_FAILURE;
     }
@@ -142,6 +161,13 @@ export default function OnboardingPage() {
               name="githubUsername"
               value={github}
               onChange={(e) => setGithub(e.target.value)}
+              onKeyDown={(e) => {
+                // Enter here means "pull it in", not "submit the whole form".
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  if (github.trim() && !pulling) pullGithub();
+                }
+              }}
               placeholder="github username"
               className="flex-1 border border-hairline bg-surface px-4 py-3 text-sm focus:outline-none focus:border-orange transition-colors"
             />
@@ -246,7 +272,6 @@ export default function OnboardingPage() {
             type="file"
             name="credentialImage"
             accept="image/*"
-            required
             onChange={(e) => handleFile(e.target.files?.[0])}
             className="sr-only"
           />

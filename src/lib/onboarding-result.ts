@@ -12,9 +12,13 @@ export type SubmitOutcome =
 const FALLBACK_REASON = "That credential could not be verified.";
 
 export function outcomeFromResponse(status: number, body: unknown): SubmitOutcome {
-  if (status >= 200 && status < 300) return { kind: "success" };
   const data: Record<string, unknown> =
     body !== null && typeof body === "object" ? (body as Record<string, unknown>) : {};
+  // Success needs the route's own `{ ok: true }`. A 2xx with any other body (for example a
+  // sign-in page that a redirect was followed to) must not send the person to the directory.
+  if (status >= 200 && status < 300) {
+    return data.ok === true ? { kind: "success" } : { kind: "error", detail: null };
+  }
   if (status === 422) {
     const reason = typeof data.reason === "string" && data.reason.trim() ? data.reason : FALLBACK_REASON;
     return { kind: "rejected", reason };
@@ -29,3 +33,15 @@ export function outcomeFromResponse(status: number, body: unknown): SubmitOutcom
 
 /** A request that never got an answer (network failure) is an error with no detail to show. */
 export const NETWORK_FAILURE: SubmitOutcome = { kind: "error", detail: null };
+
+/**
+ * The API sends a signed-out request to the sign-in page, and the browser follows that
+ * redirect. Without this the person would be shown as saved, or thrown back to the
+ * directory, and lose the page they were on.
+ */
+export const SIGNED_OUT_OUTCOME: SubmitOutcome = {
+  kind: "unavailable",
+  message:
+    "Your sign-in has expired. Sign in again, then press Join the directory. Your answers are still here.",
+  detail: null,
+};
